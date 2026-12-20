@@ -112,7 +112,7 @@ def duplicate_match(a, b):
 
 
 def route(text, chosen):
-    if chosen in DEPARTMENTS:
+    if chosen in DEPARTMENTS or chosen=="Faculty pitch":
         return chosen
     lowered = text.casefold()
     for dept, pattern in (
@@ -581,6 +581,8 @@ def show_login(store):
 
 
 def display_report(store, actor, row, notices):
+    if row["department"]=="Faculty pitch":
+        st.info("Private pitch record • No official placement decision")
     st.text(row["redacted_text"])
     st.caption(f"Filed {row['created_at']} • {row['department']}")
     st.write(f"Advisory risk: **{row['risk'].upper()}** ({row['engine']})")
@@ -635,6 +637,10 @@ def display_report(store, actor, row, notices):
 
 
 def student(store, actor):
+    routes = ("Auto",) + DEPARTMENTS
+    if store.call("POST","/rest/v1/rpc/pitch_open",actor,payload={}) is True:
+        routes += ("Faculty pitch",)
+        st.info("For the private presentation, select Faculty pitch below. Its decisions represent a rehearsal only.")
     st.button("Refresh reports and inbox")
     submit, history, inbox = st.tabs(
         ["Submit a message", "Verification history", "Inbox"]
@@ -646,7 +652,7 @@ def student(store, actor):
         )
         with st.form("submission", clear_on_submit=True):
             raw = st.text_area("Message excerpt", max_chars=4000, height=155)
-            selected = st.selectbox("Route to department", ("Auto",) + DEPARTMENTS)
+            selected = st.selectbox("Route to department", routes)
             pressed = st.form_submit_button("Preview and check")
         if pressed:
             st.session_state.pop("draft", None)
@@ -804,6 +810,8 @@ try:
             st.rerun()
         actor = store.profile(actor)
         st.sidebar.text(actor.department or "Student")
+        if actor.department=="Faculty pitch":
+            st.warning("Private faculty pitch • Temporary review access through 27 December 2026 (IST). No official Placement Cell authority.")
         if "receipt" in st.session_state:
             st.success(st.session_state.pop("receipt"))
         st.sidebar.caption("Signed in as " + actor.role)
